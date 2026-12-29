@@ -1,7 +1,7 @@
 /* HVAC System Monitor
    ESP_NOW_Inside_Node.ino with temperature Offset + LoRa WOR trigger
    October 2, 2026 @ 2130 EDT
-   ESP32 Core 3.3.10 Required!!!  Earlier Core wll break compile!!!
+   ESP32 Core 3.3.10 Required!!!  Other Core wll break compile!!!
    Now runs on EoRa-S3-900TB (ESP32-S3 + onboard SX1262) -- same board
    as the BME280 Node.
 
@@ -16,7 +16,7 @@
 #include <ESP32_NOW.h>
 #include "FS.h"
 #include <LittleFS.h>
-#include <FTPServer.h>
+#include <SimpleFTPServer.h>
 #include <WebServer.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -42,14 +42,14 @@ SX1262 radio = new Module(RADIO_CS_PIN, RADIO_DIO1_PIN, RADIO_RST_PIN, RADIO_BUS
 
 #define WRITE_LED_PIN 23  //LittleFS Status LED  ON = Writing
 
-const char *ssid = "ssid";
-const char *password = "password";
+const char *ssid = "R2D2";
+const char *password = "Sky7388500";
 
 //Flag to prevent reset
 bool powerOnReset = false;
 
 // ─── GOOGLE DEPLOYMENT ID ────────────────────────────────────────────────────
-const String googleDeploymentID = "removed for security";
+const String googleDeploymentID = "AKfycby7rIMwSKhKwk2_HQxAJ-k1W0DG1h88HoNF9R03HWUmQY1a2IyhUThugCvFogflREGWYA";
 const String googleURL = "https://script.google.com/macros/s/" + googleDeploymentID + "/exec";
 
 uint8_t masterAddress[] = { 0x1C, 0xDB, 0xD4, 0x85, 0x6E, 0x9C };
@@ -89,7 +89,7 @@ BME280I2C bmeInside;
 // BME280 (Inside) Temperature Calibration
 // Offset applied to BME280 (inside) temperature output
 // ─────────────────────────────────────────────
-const float BME280_INSIDE_TEMP_CAL_OFFSET_F = +.90;
+const float BME280_INSIDE_TEMP_CAL_OFFSET_F = - 3.2;
 
 // ─── NTP / Time ──────────────────────────────────────────────────────────────
 const char *udpAddress1 = "pool.ntp.org";
@@ -160,7 +160,57 @@ struct SensorRegisters {
 SensorRegisters sensordata;
 
 // ─── Peripherals ─────────────────────────────────────────────────────────────
-FTPServer ftpSrv(LittleFS);
+FtpServer ftpSrv;  
+
+void _callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace){
+  switch (ftpOperation) {
+    case FTP_CONNECT:
+      Serial.println(F("FTP: Connected!"));
+      break;
+    case FTP_DISCONNECT:
+      Serial.println(F("FTP: Disconnected!"));
+      break;
+    case FTP_FREE_SPACE_CHANGE:
+      Serial.printf("FTP: Free space change, free %lu of %lu!\n", (unsigned long)freeSpace, (unsigned long)totalSpace);
+      break;
+    default:
+      break;
+  }
+};
+void _transferCallback(FtpTransferOperation ftpOperation, const char* name, uint32_t transferredSize){
+  switch (ftpOperation) {
+    case FTP_UPLOAD_START:
+      Serial.println(F("FTP: Upload start!"));
+      break;
+    case FTP_UPLOAD:
+      Serial.printf("FTP: Upload of file %s byte %lu\n", name, (unsigned long)transferredSize);
+      break;
+    case FTP_TRANSFER_STOP:
+      Serial.println(F("FTP: Finish transfer!"));
+      break;
+    case FTP_TRANSFER_ERROR:
+      Serial.println(F("FTP: Transfer error!"));
+      break;
+    default:
+      break;
+  }
+
+  /* FTP_UPLOAD_START = 0,
+   * FTP_UPLOAD = 1,
+   *
+   * FTP_DOWNLOAD_START = 2,
+   * FTP_DOWNLOAD = 3,
+   *
+   * FTP_TRANSFER_STOP = 4,
+   * FTP_DOWNLOAD_STOP = 4,
+   * FTP_UPLOAD_STOP = 4,
+   *
+   * FTP_TRANSFER_ERROR = 5,
+   * FTP_DOWNLOAD_ERROR = 5,
+   * FTP_UPLOAD_ERROR = 5
+   */
+};
+
 WebServer server(80);
 
 // ─── ESP-NOW Peer Classes ─────────────────────────────────────────────────────
@@ -616,8 +666,18 @@ void setup() {
   initNTP();
   initBME280Inside();
 
+  //LittleFS.format();
+
   bool fsok = LittleFS.begin(true);
   Serial.printf("FS init: %s\n", fsok ? "ok" : "fail!");
+
+  ftpSrv.setCallback(_callback);
+  ftpSrv.setTransferCallback(_transferCallback);
+
+  Serial.println("LittleFS opened!");
+  ftpSrv.begin("admin","admin");    //username, password for ftp.  set ports in ESP8266FtpServer.h  (default 21, 50009 for PASV)
+
+  uint16_t listDir(String indent, String path);
 
   if (fsok) {
     getDateTime();
@@ -633,8 +693,6 @@ void setup() {
       }
     }
   }
-
-  ftpSrv.begin(F("admin"), F("admin"));
 
   if (!ESP_NOW.begin()) {
     Serial.println("ESP-NOW Engine Failed to Start");
@@ -662,7 +720,7 @@ void setup() {
 // ─── Loop State Machine ───────────────────────────────────────────────────────
 void loop() {
 
-  server.handleClient();
+   ftpSrv.handleFTP(); 
 
   ftpSrv.handleFTP();
 
