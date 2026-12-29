@@ -34,7 +34,7 @@
 #define RADIO_RST_PIN               8
 
 
-#include <RadioLib.h>
+#include <RadioLib.h>  //Must use library version 7.6.0.  Other versions will not compile!
 #include <SPI.h>
 
 float radioFreq = 915.0;
