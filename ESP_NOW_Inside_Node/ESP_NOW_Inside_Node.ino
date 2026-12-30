@@ -1,7 +1,7 @@
 /* HVAC System Monitor
    ESP_NOW_Inside_Node.ino with temperature Offset + LoRa WOR trigger
    October 2, 2026 @ 2130 EDT
-   ESP32 Core 3.3.10 Required!!!  Other Core wll break compile!!!
+   ESP32 Core 3.3.10 Required!!!  Earlier Core wll break compile!!!
    Now runs on EoRa-S3-900TB (ESP32-S3 + onboard SX1262) -- same board
    as the BME280 Node.
 
@@ -25,16 +25,16 @@
 #include <Preferences.h>
 
 // ─── LoRa (EoRa-S3-900TB Pin defines) ─────────────────────────────────────
-#define RADIO_SCLK_PIN              5
-#define RADIO_MISO_PIN              3
-#define RADIO_MOSI_PIN              6
-#define RADIO_CS_PIN                7
-#define RADIO_DIO1_PIN              33
-#define RADIO_BUSY_PIN              34
-#define RADIO_RST_PIN               8
+#define RADIO_SCLK_PIN 5
+#define RADIO_MISO_PIN 3
+#define RADIO_MOSI_PIN 6
+#define RADIO_CS_PIN 7
+#define RADIO_DIO1_PIN 33
+#define RADIO_BUSY_PIN 34
+#define RADIO_RST_PIN 8
 
 
-#include <RadioLib.h>  //Must use library version 7.6.0.  Other versions will not compile!
+#include <RadioLib.h>  //Reuires version 7.6.0 --other versions compile fails!!!
 #include <SPI.h>
 
 float radioFreq = 915.0;
@@ -89,7 +89,7 @@ BME280I2C bmeInside;
 // BME280 (Inside) Temperature Calibration
 // Offset applied to BME280 (inside) temperature output
 // ─────────────────────────────────────────────
-const float BME280_INSIDE_TEMP_CAL_OFFSET_F = - 3.2;
+const float BME280_INSIDE_TEMP_CAL_OFFSET_F = -3.2;
 
 // ─── NTP / Time ──────────────────────────────────────────────────────────────
 const char *udpAddress1 = "pool.ntp.org";
@@ -160,9 +160,9 @@ struct SensorRegisters {
 SensorRegisters sensordata;
 
 // ─── Peripherals ─────────────────────────────────────────────────────────────
-FtpServer ftpSrv;  
+FtpServer ftpSrv;
 
-void _callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace){
+void _callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpace) {
   switch (ftpOperation) {
     case FTP_CONNECT:
       Serial.println(F("FTP: Connected!"));
@@ -177,7 +177,7 @@ void _callback(FtpOperation ftpOperation, uint32_t freeSpace, uint32_t totalSpac
       break;
   }
 };
-void _transferCallback(FtpTransferOperation ftpOperation, const char* name, uint32_t transferredSize){
+void _transferCallback(FtpTransferOperation ftpOperation, const char *name, uint32_t transferredSize) {
   switch (ftpOperation) {
     case FTP_UPLOAD_START:
       Serial.println(F("FTP: Upload start!"));
@@ -614,7 +614,7 @@ void setup() {
   Serial.begin(115200);
   delay(1000);
   Serial.print("\n\nHVAC System Monitor - ESP_NOW_Receiver + LoRa WOR\n");
- 
+
   Serial.println("Build: " __DATE__ " " __TIME__ "\n");
 
   pinMode(WRITE_LED_PIN, OUTPUT);
@@ -666,31 +666,30 @@ void setup() {
   initNTP();
   initBME280Inside();
 
-  //LittleFS.format();
-
   bool fsok = LittleFS.begin(true);
   Serial.printf("FS init: %s\n", fsok ? "ok" : "fail!");
-
-  ftpSrv.setCallback(_callback);
-  ftpSrv.setTransferCallback(_transferCallback);
-
-  Serial.println("LittleFS opened!");
-  ftpSrv.begin("admin","admin");    //username, password for ftp.  set ports in ESP8266FtpServer.h  (default 21, 50009 for PASV)
-
-  uint16_t listDir(String indent, String path);
 
   if (fsok) {
     getDateTime();
     logResetReason();
 
-    esp_reset_reason_t reason = esp_reset_reason();
-    if (reason == ESP_RST_POWERON || reason == ESP_RST_BROWNOUT) {
-      if (restoreState()) {
-        Serial.printf("Restored dailyTotalMinutes: %.2f  cyclesToday: %d\n",
-                      dailyTotalMinutes, cyclesToday);
-      } else {
-        Serial.println("No valid saved state — starting dailyTotalMinutes at 0.");
-      }
+    if (LittleFS.begin(true)) {
+
+      ftpSrv.setCallback(_callback);
+      ftpSrv.setTransferCallback(_transferCallback);
+
+      Serial.println("LittleFS opened!");
+      ftpSrv.begin("admin", "admin");  //username, password for ftp.   (default 21, 50009 for PASV)
+    }
+  }
+
+  esp_reset_reason_t reason = esp_reset_reason();
+  if (reason == ESP_RST_POWERON || reason == ESP_RST_BROWNOUT) {
+    if (restoreState()) {
+      Serial.printf("Restored dailyTotalMinutes: %.2f  cyclesToday: %d\n",
+                    dailyTotalMinutes, cyclesToday);
+    } else {
+      Serial.println("No valid saved state — starting dailyTotalMinutes at 0.");
     }
   }
 
@@ -719,8 +718,6 @@ void setup() {
 
 // ─── Loop State Machine ───────────────────────────────────────────────────────
 void loop() {
-
-   ftpSrv.handleFTP(); 
 
   ftpSrv.handleFTP();
 
@@ -957,7 +954,7 @@ void saveState() {
   statePrefs.putDouble("dailyTot", dailyTotalMinutes);
   statePrefs.putInt("cycles", cyclesToday);
   statePrefs.putLong64("lastOff", (int64_t)lastOffEpoch);
-  statePrefs.putFloat("setpoint", thermostatSetpoint);   // add
+  statePrefs.putFloat("setpoint", thermostatSetpoint);  // add
   statePrefs.end();
 }
 
