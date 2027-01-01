@@ -40,10 +40,10 @@
 #define RXDC_RX_TICKS       512UL     
 #define RXDC_SLEEP_TICKS 	323648UL    
 
-uint8_t hubMAC[] = { 0x1C, 0xDB, 0xD4, 0x85, 0x6E, 0x9C };
+uint8_t hubMAC[] =  { 0x1C,0xDB,0xD4,0x85,0x6E,0x9C };  
 
 uint8_t HUB_WIFI_CHANNEL = 11;
-uint8_t CHANNEL = 0;
+uint8_t CHANNEL = 11;
 
 #define BME_SDA 47
 #define BME_SCL 48
