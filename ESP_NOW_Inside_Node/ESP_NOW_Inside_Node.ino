@@ -1,6 +1,8 @@
-/* HVAC System Monitor
+/* HVAC System Monitor  5200 Wake Preamble
+   01/01/2027 @ 17:06 EST
+   
    ESP_NOW_Inside_Node.ino with temperature Offset + LoRa WOR trigger
-   August 26, 2026 
+   September 05, 2026 @ 14:02 EDT
    ESP32 Core 3.3.10 Required!!!  Earlier Core wll break compile!!!
    Now runs on EoRa-S3-900TB (ESP32-S3 + onboard SX1262) -- same board
    as the BE280 Node.
@@ -9,7 +11,7 @@
    Inside Node's LoRa radio is TRANSMIT-ONLY -- it never listens over LoRa. The
    BME280 Node is the one sitting in rxDutyCycle.  Inside Node only needs 
    to send Wake On Radio (WOR), Collect data, and Log data locally and to 
-   perpersl Google Sheet; sending a WOR Preamble on the Blower None's alertFlag, 
+   perpetual Google Sheet; sending a WOR Preamble on the Blower None's alertFlag, 
    The BME280 Node's actual BME280 sensor readings, reply comes back over  ESP-NOW 
    (MSG_BME280), only the trigger mechanism changed, not the reply path.  Link params 
    (SF7 / BW5125 / 2dBm) optimized for the real ~20ft link,  MUST MATCH the BME280 
@@ -36,7 +38,7 @@
 // ─── LoRa (EoRa-S3-900TB onboard SX1262) ─────────────────────────────────────
 #define EoRa_PI_V1
 #include "boards.h"
-#include <RadioLib.h>  //Requires Version 7.6.0 --other versions will fail to compile!!!
+#include <RadioLib.h>
 #include <SPI.h>
 
 float radioFreq = 915.0;
@@ -51,17 +53,16 @@ const char *password = "Sky7388500";
 bool powerOnReset = false;
 
 // ─── GOOGLE DEPLOYMENT ID ────────────────────────────────────────────────────
-const String googleDeploymentID = "AKfycbz24Axc5Tcs4_bB6IWtMaCKp9BX6nsoZ11kprcCppLtSDnbyhW7F2MVX6roMZduF3x5sg";
+const String googleDeploymentID = "AKfycby7rIMwSKhKwk2_HQxAJ-k1W0DG1h88HoNF9R03HWUmQY1a2IyhUThugCvFogflREGWYA";
 const String googleURL = "https://script.google.com/macros/s/" + googleDeploymentID + "/exec";
 
-uint8_t hubMAC[] = { 0xD0, 0xCF, 0x13, 0x0A, 0x48, 0x90 };  // Target Hub MAC
+//uint8_t hubMAC[] = { 0xD0, 0xCF, 0x13, 0x0A, 0x48, 0x90 };  // Target Hub MAC
+uint8_t hubMAC[] = { 0x1C,0xDB,0xD4,0x85,0x6E,0x9C };  // Target Hub MAC
 uint8_t senderBmeMAC[] = { 0xD0, 0xCF, 0x13, 0x0A, 0x48, 0x90 };
 uint8_t senderBlowerMAC[] = { 0x9C, 0x13, 0x9E, 0xF2, 0x2A, 0xB4 };
 
-#define HUB_WIFI_CHANNEL 0
-#define CHANNEL 0
-
-#define TEST_BUTTON_PIN 16  // 3-wire module: VCC, GND, signal -- idles LOW, HIGH on press
+#define HUB_WIFI_CHANNEL 11
+#define CHANNEL 11
 
 // volatile variables modified inside the Interrupt Service Routine (ISR)
 volatile bool buttonPressed = false;
@@ -109,7 +110,7 @@ BME280I2C bmeInside;
 // BME280 (Inside) Temperature Calibration
 // Offset applied to BME280 (inside) temperature output
 // ─────────────────────────────────────────────
-const float BME280_INSIDE_TEMP_CAL_OFFSET_F = -3.2;
+const float BME280_INSIDE_TEMP_CAL_OFFSET_F = +.90;
 
 // ─── NTP / Time ──────────────────────────────────────────────────────────────
 const char *udpAddress1 = "pool.ntp.org";
@@ -382,7 +383,7 @@ void setupLoRa() {
     5,                                  // CR 4/5 (Set to 5, NOT 7)
     RADIOLIB_SX126X_SYNC_WORD_PRIVATE,  // Resolves to 0x1424
     -1,                                 // Tx Power: 2 dBm
-    1200,                               // WOR Preamble: 5000 symbols (~5.12s)
+    5200,                               // WOR Preamble: 5000 symbols (~5.12s)
     0.0,                                // 0.0V = Crystal (XTAL), NOT TCXO!
     true                                // true = Use LDO Regulator Mode
   );
@@ -400,8 +401,8 @@ void setupLoRa() {
 // wakes the outside node's ESP32 via DIO1 -> EXT0. Outside node's actual
 // sensor reply still comes back over ESP-NOW (MSG_BME280), unchanged.
 void sendOutsideWakeRequest() {
-  radio.setPreambleLength(1200);
-  Serial.println(F("[LoRa] Sending 1200-symbol WOR preamble + 1-byte payload..."));
+  radio.setPreambleLength(5200);
+  Serial.println(F("[LoRa] Sending 5200-symbol WOR preamble + 1-byte payload..."));
 
   uint8_t payload = 0x55;
   int state = radio.transmit(&payload, 1);
@@ -653,31 +654,60 @@ void processOneShotButton() {
 // ─── Setup ───────────────────────────────────────────────────────────────────
 void setup() {
   Serial.begin(115200);
-  delay(1000);
+  delay(1500);
   Serial.print("\n\nHVAC System Monitor - ESP_NOW_Receiver + LoRa WOR\n");
   Serial.println("with SX1262 rxDutyCycle\n\n");
 
   Serial.println("Build: " __DATE__ " " __TIME__ "\n");
 
-  // Configure pin with internal pull-down (expects 3.3V when pressed)
-  pinMode(TEST_BUTTON_PIN, INPUT_PULLDOWN);
-
   // Attach interrupt to trigger on RISING edge (LOW -> HIGH)
-  attachInterrupt(digitalPinToInterrupt(TEST_BUTTON_PIN), handleButtonInterrupt, RISING);
+  //attachInterrupt(digitalPinToInterrupt(TEST_BUTTON_PIN), handleButtonInterrupt, RISING);
 
   pinMode(WRITE_LED_PIN, OUTPUT);
   digitalWrite(WRITE_LED_PIN, LOW);
 
+  WiFi.persistent(false);
   WiFi.mode(WIFI_MODE_APSTA);
   WiFi.setSleep(WIFI_PS_NONE);
+  WiFi.disconnect(true, false);
+  delay(200);
+
+  Serial.printf("Connecting to %s", ssid);
   WiFi.begin(ssid, password);
+
+  unsigned long startMs = millis();
+  unsigned long lastDiagMs = 0;
+
   while (WiFi.status() != WL_CONNECTED) {
-    delay(300);
+    delay(500);
+
+    WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+      if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+        Serial.printf("\n[WiFi] STA disconnected, reason=%u\n", info.wifi_sta_disconnected.reason);
+      }
+    });
+
     Serial.print(".");
+
+    if (millis() - lastDiagMs >= 5000) {
+      lastDiagMs = millis();
+      Serial.printf(" [st=%d ch=%d rssi=%d elapsed=%lus]\n",
+                    WiFi.status(),
+                    WiFi.channel(),
+                    WiFi.RSSI(),
+                    (millis() - startMs) / 1000);
+    }
   }
-  Serial.println("\nWiFi Infrastructure Connected.");
-  Serial.println("Receiver MAC: " + WiFi.macAddress());
-  Serial.printf("WiFi Channel: %d\n", WiFi.channel());
+
+
+
+  uint8_t wifiCh = WiFi.channel();
+  Serial.printf("\nWiFi Infrastructure Connected | IP: %s | CH: %u | RSSI: %d dBm\n",
+                WiFi.localIP().toString().c_str(),
+                wifiCh,
+                WiFi.RSSI());
+  Serial.println("STA MAC: " + WiFi.macAddress());
+  Serial.println("SoftAP MAC: " + WiFi.softAPmacAddress());
 
   // LoRa radio init first (SPI + radio.begin()). I2C for the inside
   // BME280 is set up separately right after, on GPIO48/47 -- no OLED-pin
@@ -705,14 +735,11 @@ void setup() {
     getDateTime();
     logResetReason();
 
-    if (LittleFS.begin(true)) {
+    ftpSrv.setCallback(_callback);
+    ftpSrv.setTransferCallback(_transferCallback);
 
-      ftpSrv.setCallback(_callback);
-      ftpSrv.setTransferCallback(_transferCallback);
-
-      Serial.println("LittleFS opened!");
-      ftpSrv.begin("admin", "admin");  //username, password for ftp.   (default 21, 50009 for PASV)
-    }
+    Serial.println("LittleFS opened!");
+    ftpSrv.begin("admin", "admin");  //username, password for ftp.   (default 21, 50009 for PASV)
   }
 
   esp_reset_reason_t reason = esp_reset_reason();
@@ -724,6 +751,7 @@ void setup() {
       Serial.println("No valid saved state — starting dailyTotalMinutes at 0.");
     }
   }
+
 
   if (!ESP_NOW.begin()) {
     Serial.println("ESP-NOW Engine Failed to Start");
