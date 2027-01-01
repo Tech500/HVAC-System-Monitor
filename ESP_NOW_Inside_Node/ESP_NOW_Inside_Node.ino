@@ -46,17 +46,16 @@ SX1262 radio = new Module(RADIO_CS_PIN, RADIO_DIO1_PIN, RADIO_RST_PIN, RADIO_BUS
 
 #define WRITE_LED_PIN 23  //LittleFS Status LED  ON = Writing
 
-const char *ssid = "R2D2";
-const char *password = "Sky7388500";
+const char *ssid = "SSID";
+const char *password = "PASSWORD";
 
 //Flag to prevent reset
 bool powerOnReset = false;
 
 // ─── GOOGLE DEPLOYMENT ID ────────────────────────────────────────────────────
-const String googleDeploymentID = "AKfycby7rIMwSKhKwk2_HQxAJ-k1W0DG1h88HoNF9R03HWUmQY1a2IyhUThugCvFogflREGWYA";
+const String googleDeploymentID = "Google Sheets DEPLOYMENT ID Goes here";
 const String googleURL = "https://script.google.com/macros/s/" + googleDeploymentID + "/exec";
 
-//uint8_t hubMAC[] = { 0xD0, 0xCF, 0x13, 0x0A, 0x48, 0x90 };  // Target Hub MAC
 uint8_t hubMAC[] = { 0x1C,0xDB,0xD4,0x85,0x6E,0x9C };  // Target Hub MAC
 uint8_t senderBmeMAC[] = { 0xD0, 0xCF, 0x13, 0x0A, 0x48, 0x90 };
 uint8_t senderBlowerMAC[] = { 0x9C, 0x13, 0x9E, 0xF2, 0x2A, 0xB4 };
